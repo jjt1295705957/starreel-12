@@ -4847,7 +4847,8 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       /* ---- 일지 ---- */
       function rebirth() {
         if (!S.end2) return;
-        if (!confirm('별빛 환생을 하면 웨이브·장비·영웅이 처음부터 시작됩니다.\n영구 보너스(+5%)와 칭호는 유지돼요. 진행할까요?')) return;
+        if (!confirm('별빛 환생을 하면 웨이브·장비·영웅이 처음부터 시작됩니다.\n영구 보너스(+5%), 칭호, 🌟 신화 유물은 유지돼요. 진행할까요?')) return;
+        try { const rl = Object.values(state.items).filter(x => x.my); if (rl.length) localStorage.setItem('starreel_fx2_relics', JSON.stringify(rl)); } catch (e) {}
         S.reb = (S.reb || 0) + 1; S.frags = []; S.seen = {}; S.end = 0; S.end2 = 0; save();
         window.__noSave = true;
         try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
@@ -5464,7 +5465,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       let lvl = 2, bgmOn = true;
       try { const v = localStorage.getItem(KEY); if (v != null && v !== '') lvl = Math.max(0, Math.min(3, +v || 0)); } catch (e) {}
       try { const v = localStorage.getItem(KEY + '_bgm'); if (v != null) bgmOn = v === '1'; } catch (e) {}
-      const APP_VER = 'starreel-rpg-v12', APP_VER_LABEL = 'v12';
+      const APP_VER = 'starreel-rpg-v13', APP_VER_LABEL = 'v13';
       const LN = ['끔', '낮음', '보통', '최대'];
       const SKEY = KEY + '_set'; let ST = { bv: 80, sv: 80, calm: 0, bk: 0 };
       try { Object.assign(ST, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
@@ -6354,13 +6355,24 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
         const b = document.createElement('button'); b.id = 'bdg-btn'; b.textContent = '🏰 보스 던전'; b.onclick = open; row.appendChild(b);
         if (!window.__bdgT) window.__bdgT = setInterval(tick, 250);
       }
-      return { begin, open, onBoss, defeat, enter, tick, get active() { return !!dg; }, D, ST };
+      function relics() {
+        let a = null; try { a = JSON.parse(localStorage.getItem('starreel_fx2_relics') || 'null'); } catch (e) {}
+        if (!a || !a.length) return;
+        try {
+          a.forEach(x => { const id = state.nid++; x.id = id; x.fails = 0; state.items[id] = x; });
+          GEAR.changed(); localStorage.removeItem('starreel_fx2_relics');
+          setTimeout(() => toast('🌟 신화 유물 ' + a.length + '개가 환생 후에도 보존되었습니다', 'text-amber-300'), 1800);
+          try { saveGame(); } catch (e) {}
+        } catch (e) { console.warn('relics', e); }
+      }
+      return { begin, relics, open, onBoss, defeat, enter, tick, get active() { return !!dg; }, D, ST };
     }());
 
     function beginGame(continueSave) {
       GameAudio.init();
       try { FX2.begin(); } catch (e) {}
       try { BDG.begin(); } catch (e) {}
+      try { BDG.relics(); } catch (e) {}
       GameAudio.summon();
       if (continueSave) loadGame();
       try { STORY.begin(!!continueSave); } catch (e) {}
