@@ -1072,7 +1072,7 @@
       const pct = v => (v * 100).toFixed(1) + '%';
       const statTxt = (o, it) => STAT[it.s][o === 'P' ? 0 : 1] + ' +' + pct(val(o, it)) + (o === 'P' && it.ex ? '<br><span style="color:#fcd34d">🌟 ' + exTxt(it) + '</span>' : '');
       function ownerName(o) { if (o === 'P') return '주인공'; const h = HERO_DB.find(x => x.id === o); return h ? h.name : '영웅'; }
-      function ownerImg(o) { try { if (o === 'P') return heroPortrait(127); const h = HERO_DB.find(x => x.id === o); return heroPortrait(h.img); } catch (e) { return ''; } }
+      function ownerImg(o) { try { if (o === 'P') return heroPortrait(window.__mk || 127); const h = HERO_DB.find(x => x.id === o); return heroPortrait(h.img); } catch (e) { return ''; } }
       function cell(o, s, it, size, inv) {
         const h = size || 64, att = inv ? 'data-x="1"' : 'data-slot="' + s + '"', wd = inv ? 'width:' + h + 'px;flex:0 0 ' + h + 'px;' : '';
         if (!it) return `<div class="gx ${o === 'P' ? '' : 'h'}" ${att} style="${wd}height:${h}px"><span class="em">${SLOTS[s].n}</span></div>`;
@@ -3853,7 +3853,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       if (ud.pending || (_frame + ud.k) % _ev === 0) redrawRig(ud, time, moving);
     }
     function createHeroModel(heroOrNull, isPlayer = false) {
-      if (isPlayer) return makeRigChar('hero', 127, 2.9, 0x38bdf8, true);
+      if (isPlayer) return makeRigChar('hero', window.__mk || 127, 2.9, 0x38bdf8, true);
       const h = heroOrNull, tierInfo = TIERS[h.tierIdx] || TIERS[0];
       const _m = makeRigChar('hero', h.img, 1.9 * tierInfo.scale + 0.5, tierInfo.color, false); _m.userData.vf = h.vf || ''; _m.userData.vs = h.vs || 1; return _m;
     }
@@ -4296,7 +4296,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
     const ZMIN = 0.5, ZMAX = 2.0;
     const clampZ = z => Math.max(ZMIN, Math.min(ZMAX, z));
     const _free = new Map(); let _pinch0 = 0, _zoom0 = 1;
-    const isUiTarget = t => t && t.closest && t.closest('#auto-panel, #joystick-zone, .skill-btn, .dash-btn, #menu-dock, #modal-backdrop, #hud-top, #zoom-box, #title-screen, #feat-layer, #fx2-set, #story-layer, #fx2-myth, #bdg-panel, #att-panel');
+    const isUiTarget = t => t && t.closest && t.closest('#auto-panel, #joystick-zone, .skill-btn, .dash-btn, #menu-dock, #modal-backdrop, #hud-top, #zoom-box, #title-screen, #feat-layer, #fx2-set, #story-layer, #fx2-myth, #bdg-panel, #att-panel, #main-panel');
     document.addEventListener('touchstart', e => {
       for (const t of e.changedTouches) if (!isUiTarget(t.target)) _free.set(t.identifier, [t.clientX, t.clientY]);
       if (_free.size >= 2) { const a = [..._free.values()]; _pinch0 = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) || 1; _zoom0 = camZoomT; }
@@ -4774,7 +4774,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       function pic(k) {
         const el = $('story-pic'); const sp = SPK[k];
         el.innerHTML = '';
-        if (k === 'monk') { try { const p = heroPortrait(127); if (p) { el.innerHTML = '<img src="' + p + '">'; return; } } catch (e) {} }
+        if (k === 'monk') { try { const p = heroPortrait(window.__mk || 127); if (p) { el.innerHTML = '<img src="' + p + '">'; return; } } catch (e) {} }
         el.textContent = sp.ic;
       }
       function typeLine() {
@@ -5484,7 +5484,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       let lvl = 2, bgmOn = true;
       try { const v = localStorage.getItem(KEY); if (v != null && v !== '') lvl = Math.max(0, Math.min(3, +v || 0)); } catch (e) {}
       try { const v = localStorage.getItem(KEY + '_bgm'); if (v != null) bgmOn = v === '1'; } catch (e) {}
-      const APP_VER = 'starreel-rpg-v14', APP_VER_LABEL = 'v14';
+      const APP_VER = 'starreel-rpg-v15', APP_VER_LABEL = 'v15';
       const LN = ['끔', '낮음', '보통', '최대'];
       const SKEY = KEY + '_set'; let ST = { bv: 80, sv: 80, calm: 0, bk: 0 };
       try { Object.assign(ST, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
@@ -5771,7 +5771,7 @@ body.fx2-calm .fx2-cut-lines{display:none}
       function rgba(c, a) { return 'rgba(' + ((c >> 16) & 255) + ',' + ((c >> 8) & 255) + ',' + (c & 255) + ',' + a + ')'; }
       function ult(T) {
         if (lvl < 1) return;
-        let portrait = null; try { portrait = heroPortrait(127); } catch (e) {}
+        let portrait = null; try { portrait = heroPortrait(window.__mk || 127); } catch (e) {}
         const d = lvl >= 3 ? 1.25 : lvl === 2 ? 1.05 : 0.75;
         const col = T.col || 'rgba(251,191,36,.55)';
         const html = `<div class="fx2-cut" style="--d:${d}s;--c:${col};--c2:#fbbf24"><div class="fx2-cut-bg"></div>${lvl >= 2 ? '<div class="fx2-cut-lines"></div>' : ''}${portrait && lvl >= 2 ? `<img class="fx2-cut-img" src="${portrait}" alt="">` : ''}<div class="fx2-cut-txt"><small>ULTIMATE</small><b>${T.ic} ${T.n}</b></div></div>`;
@@ -6508,6 +6508,55 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
       return { begin, spawnGob, onGob, attendance, clearGob, ATT, get gob() { return gob; } };
     }());
 
+    // ===== 주인공 선택 (외형) =====
+    const MAINSEL = (function () {
+      const KEY = 'starreel_fx2_main';
+      const ld = () => { try { const v = parseInt(localStorage.getItem(KEY), 10); return isFinite(v) ? v : 127; } catch (e) { return 127; } };
+      window.__mk = ld();
+      function nameOf(img) { if (img === 127) return '별빛 기사'; const h = HERO_DB.find(x => x.img === img); return h ? h.name : '영웅'; }
+      function refreshBtn() {
+        const b = document.getElementById('btn-pick-main'); if (!b) return;
+        let p = ''; try { p = heroPortrait(window.__mk); } catch (e) {}
+        b.innerHTML = (p ? '<img src="' + p + '" style="width:30px;height:40px;object-fit:contain;margin-right:8px">' : '') + '<span>🧙 주인공 선택 · <b>' + nameOf(window.__mk) + '</b></span>';
+      }
+      function pick(img) {
+        window.__mk = img; try { localStorage.setItem(KEY, String(img)); } catch (e) {}
+        refreshBtn(); close();
+      }
+      function close() { const p = document.getElementById('main-panel'); if (p) p.remove(); }
+      function open() {
+        close();
+        const seen = new Set(), list = [{ img: 127, name: '별빛 기사', tag: '기본' }];
+        seen.add(127);
+        HERO_DB.forEach(h => { if (seen.has(h.img)) return; seen.add(h.img); list.push({ img: h.img, name: h.name, tag: (TIERS[h.tierIdx] || {}).name || '' }); });
+        const p = document.createElement('div'); p.id = 'main-panel';
+        p.style.cssText = 'position:fixed;inset:0;z-index:95;background:rgba(2,6,23,.92);display:flex;flex-direction:column;align-items:center;padding:14px 10px;overflow:hidden;';
+        p.innerHTML = '<div style="color:#fde68a;font-weight:900;font-size:17px;margin-bottom:2px">🧙 주인공 선택</div><div style="color:#94a3b8;font-size:11px;margin-bottom:8px;text-align:center">외형(캐릭터)만 바뀌고 능력치·스킬은 그대로예요. 선택은 저장돼요.</div><div id="main-grid" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;width:100%;max-width:480px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-content:start"></div><button id="main-x" style="margin-top:8px;padding:10px 40px;border-radius:14px;background:#1e293b;color:#e2e8f0;font-weight:800;border:1px solid #475569">닫기</button>';
+        document.body.appendChild(p);
+        p.querySelector('#main-x').onclick = close;
+        const g = p.querySelector('#main-grid'); let n = 0;
+        const step = () => {
+          if (!document.getElementById('main-panel')) return;
+          for (let k = 0; k < 10 && n < list.length; k++, n++) {
+            const it = list[n], c = document.createElement('div'); const on = it.img === window.__mk;
+            c.style.cssText = 'background:rgba(15,23,42,.9);border:2px solid ' + (on ? '#fbbf24' : '#334155') + ';border-radius:12px;padding:6px 2px;text-align:center;cursor:pointer';
+            let src = ''; try { src = heroPortrait(it.img); } catch (e) {}
+            c.innerHTML = '<img src="' + (src || '') + '" style="width:60px;height:80px;object-fit:contain;display:block;margin:0 auto"><div style="font-size:11px;font-weight:800;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 3px">' + it.name + '</div><div style="font-size:9px;color:#94a3b8">' + (on ? '✅ 선택중' : it.tag) + '</div>';
+            c.onclick = () => pick(it.img); g.appendChild(c);
+          }
+          if (n < list.length) requestAnimationFrame(step);
+        };
+        step();
+      }
+      function init() {
+        const nb = document.getElementById('btn-start-new'); if (!nb || document.getElementById('btn-pick-main')) return;
+        const b = document.createElement('button'); b.id = 'btn-pick-main';
+        b.className = 'btn-neon w-full py-2.5 rounded-2xl text-sm font-bold'; b.style.cssText = 'display:flex;align-items:center;justify-content:center';
+        b.onclick = open; nb.parentNode.insertBefore(b, nb); refreshBtn();
+        setTimeout(refreshBtn, 1500);
+      }
+      return { init, open, close, refreshBtn };
+    })();
     function beginGame(continueSave) {
       GameAudio.init();
       try { FX2.begin(); } catch (e) {}
@@ -6538,6 +6587,7 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
     }
 
     if (hasSaveData()) document.getElementById('btn-start-continue').classList.remove('hidden');
+    try { MAINSEL.init(); } catch (e) {}
     document.getElementById('btn-start-new').onclick = () => {
       if (hasSaveData() && !confirm('저장된 진행이 있습니다.\n새로 시작하면 덮어씁니다. 계속할까요?')) return;
       beginGame(false);
