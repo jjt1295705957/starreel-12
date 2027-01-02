@@ -793,7 +793,8 @@
       const itemAt = (o, s) => { const id = (state.gear[o] || [])[s]; return id != null ? state.items[id] : null; };
       const val = (o, it) => BASE[it.s][o === 'P' ? 0 : 1] * GR[it.g].m * (1 + 0.22 * it.lv) / 100;
       const nameOf = it => it.nm ? it.nm : PRE[it.g] + ' ' + NOUN[it.s];
-      const exTxt = it => (it.ex || []).map(e => (EXL[e[0]] || e[0]) + ' +' + (e[1] * 100).toFixed(1) + '%').join(' · ');
+      const UQL = { exe: '⚔️ 처형자: 체력 20% 이하 적 피해 +40%', bos: '👑 거인 학살자: 보스 피해 +25%', hea: '💚 생명 흡수: 처치 시 체력 3% 회복' };
+      const exTxt = it => (it.uq || []).map(k => UQL[k]).join(' · ') + ((it.uq || []).length && (it.ex || []).length ? ' · ' : '') + (it.ex || []).map(e => (EXL[e[0]] || e[0]) + ' +' + (e[1] * 100).toFixed(1) + '%').join(' · ');
       const sellVal = it => Math.round((40 + it.lv * it.lv * 18) * (1 + it.g * 0.8));
       function rate(it) { const l = it.lv; const b = l < 5 ? 1 : l < 7 ? 0.9 : l < 9 ? 0.8 : l < 11 ? 0.65 : l < 12 ? 0.55 : l < 14 ? 0.45 : l < 15 ? 0.38 : l < 18 ? 0.3 : l < 21 ? 0.24 : l < 24 ? 0.18 : l < 27 ? 0.13 : 0.09; return Math.min(1, b + Math.min(0.25, (it.fails || 0) * 0.03)); }
       const costG = it => Math.round(60 * Math.pow(it.lv + 1, 1.6) * (1 + it.g * 0.5));
@@ -823,7 +824,7 @@
         const key = ver + '|' + state.squad.join(',');
         if (cache && ckey === key) return cache;
         const o = { atk: 0, hp: 0, aspd: 0, mspd: 0, crit: 0, gold: 0, exp: 0, skl: 0, def: 0 };
-        for (let s = 0; s < 10; s++) { const it = itemAt('P', s); if (!it) continue; const v = val('P', it); if (s === 0 || s === 6) o.atk += v; else if (s === 1) o.crit += v; else if (s === 2 || s === 9) o.hp += v; else if (s === 3) o.aspd += v; else if (s === 4) o.mspd += v; else if (s === 5) o.exp += v; else if (s === 7) o.skl += v; else if (s === 8) o.def += v; (it.ex || []).forEach(e => { if (o[e[0]] != null) o[e[0]] += e[1]; }); }
+        for (let s = 0; s < 10; s++) { const it = itemAt('P', s); if (!it) continue; const v = val('P', it); if (s === 0 || s === 6) o.atk += v; else if (s === 1) o.crit += v; else if (s === 2 || s === 9) o.hp += v; else if (s === 3) o.aspd += v; else if (s === 4) o.mspd += v; else if (s === 5) o.exp += v; else if (s === 7) o.skl += v; else if (s === 8) o.def += v; (it.ex || []).forEach(e => { if (o[e[0]] != null) o[e[0]] += e[1]; }); (it.uq || []).forEach(k => { o['u_' + k] = 1; }); }
         state.squad.forEach(id => { const a = itemAt(id, 2), b = itemAt(id, 4); if (a) o.hp += val(id, a); if (b) o.gold += val(id, b); });
         { const sc = setCalc(); for (const k in sc.add) o[k] = (o[k] || 0) + sc.add[k]; }
         ckey = key; cache = o; return o;
@@ -855,6 +856,7 @@
         const keys = Object.keys(EXR), n = g >= 7 ? 3 : 2, ex = [];
         while (ex.length < n) { const k = pick(keys); if (ex.some(e => e[0] === k)) continue; const [a, b] = EXR[k], m = 1 + (g - 6) * 0.25; ex.push([k, Math.round((a + R() * (b - a)) * m * 1000) / 1000]); }
         const it = { id: state.nid++, s, g, lv: 0, fails: 0, my: 1, nm: pick(MY_A) + ' ' + pick(MY_N[s]), ex, lore: pick(MY_L) };
+        { const UQK = ['exe', 'bos', 'hea']; const nq = g >= 9 ? 2 : g >= 7 ? 1 : (R() < 0.25 ? 1 : 0); const q = []; while (q.length < nq) { const k = pick(UQK); if (!q.includes(k)) q.push(k); } if (q.length) it.uq = q; }
         state.items[it.id] = it; ver++; cache = null; return it;
       }
       function mythicRoll(en) {
@@ -862,7 +864,7 @@
         const base = tw ? 0.03 + Math.min(0.07, en.tw * 0.0015) : dgb ? [0.02, 0.025, 0.03, 0.035, 0.04, 0.05, 0.06, 0.07, 0.09, 0.15][en.dg] : real ? 0.02 : 0.008;
         state.mp = state.mp || 0;
         const ch = Math.min(dgb || tw ? 0.2 : 0.05, base + state.mp * 0.0008);
-        if (R() >= ch) { state.mp++; return null; }
+        if (R() >= ch * ((dgb || tw) ? (window.__wkM || 1) : 1)) { state.mp++; return null; }
         state.mp = 0; const it = mythicGen(); changed();
         setTimeout(() => { try { showToast('🌟 신화 유물 획득!', 'text-amber-300'); } catch (e) {} try { if (!FX2.mythic(it)) popup(it, 0); } catch (e) {} }, 700);
         return it;
@@ -4050,6 +4052,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       rawDmg *= REACT.hit(enemy, _se, rawDmg);
       try { rawDmg *= FEAT.hitMul(enemy, _se, rawDmg); } catch (e) {}
       try { rawDmg *= FX2.comboMul(); } catch (e) {}
+      try { const _u = GEAR.pb(); if (_u.u_exe && enemy.hp < enemy.maxHp * 0.2) rawDmg *= 1.4; if (_u.u_bos && enemy.isBoss) rawDmg *= 1.25; } catch (e) {}
       if (_em > 1 && performance.now() - (enemy.weakAt || 0) > 600) { enemy.weakAt = performance.now(); addDamageFloat(enemy.x, 2.7, enemy.z, '약점!', false, '#4ade80'); }
       enemy.hp -= rawDmg;
       enemy.flash = 0.11;
@@ -4069,6 +4072,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
     }
 
     function onEnemyKilled(enemy) {
+      try { if (GEAR.pb().u_hea && state.player && state.player.hp > 0) state.player.hp = Math.min(state.player.maxHp, state.player.hp + state.player.maxHp * 0.03); } catch (e) {}
       state.vfx.push({ type: 'die', mesh: enemy.mesh, life: 0.4, maxLife: 0.4 });
       state.kills++;
       try { FEAT.onKill(enemy); } catch (e) {}
@@ -5492,7 +5496,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       let lvl = 2, bgmOn = true;
       try { const v = localStorage.getItem(KEY); if (v != null && v !== '') lvl = Math.max(0, Math.min(3, +v || 0)); } catch (e) {}
       try { const v = localStorage.getItem(KEY + '_bgm'); if (v != null) bgmOn = v === '1'; } catch (e) {}
-      const APP_VER = 'starreel-rpg-v16', APP_VER_LABEL = 'v16';
+      const APP_VER = 'starreel-rpg-v17', APP_VER_LABEL = 'v17';
       const LN = ['끔', '낮음', '보통', '최대'];
       const SKEY = KEY + '_set'; let ST = { bv: 80, sv: 80, calm: 0, bk: 0 };
       try { Object.assign(ST, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
@@ -6270,6 +6274,15 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
         { n: '구름 위 신전', ic: '☁️', map: 20, s: 0, hp: 13, atk: 2.0, t: 155, ess: 12, rg: 5, A: A(0xbfe3ff, 0.008, 0xffffff, 0xcbd5e1, 1.25, 0xfff7d6, 1.5, 0xfde68a) },
         { n: '차원의 심연', ic: '🌀', map: 21, s: 3, hp: 18, atk: 2.3, t: 180, ess: 20, rg: 5, A: A(0x0b0618, 0.016, 0xc4b5fd, 0x1e1b4b, 0.9, 0xa78bfa, 0.9, 0xc084fc) }
       ];
+      const WKL = [
+        { ic: '🔥', n: '광폭화 주간', d: '보스 공격력 ×1.6', atk: 1.6, r: 1.4, e: 1.3, m: 1.3 },
+        { ic: '🛡️', n: '철갑 주간', d: '보스 체력 ×1.6 · 제한시간 +15%', hp: 1.6, t: 1.15, r: 1.4, e: 1.3, m: 1.2 },
+        { ic: '⏱️', n: '질주 주간', d: '제한시간 ×0.6', t: 0.6, r: 1.5, e: 1.5, m: 1.2 },
+        { ic: '☠️', n: '독안개 주간', d: '전투 중 체력이 계속 줄어듦(죽지는 않음)', poison: 1, r: 1.5, e: 1.4, m: 1.3 },
+        { ic: '💎', n: '황금 주간', d: '보스 체력 ×0.8 · 보상 2배', hp: 0.8, r: 2, e: 1.2, m: 1.5 }
+      ];
+      const WKm = () => { const w = WKL[Math.floor((Date.now() + 9 * 3600000) / 604800000) % WKL.length]; return Object.assign({ hp: 1, atk: 1, t: 1, r: 1, e: 1, m: 1 }, w); };
+      const wkHtml = () => { const w = WKm(); return '<div style="padding:6px 8px;border-radius:10px;background:linear-gradient(135deg,#3b0764,#581c87);border:1px solid #c084fc;margin-bottom:6px;color:#f3e8ff;font-weight:800">' + w.ic + ' 이번 주 변이: ' + w.n + '<div style="font-size:11px;font-weight:600;color:#e9d5ff">' + w.d + ' · 보상 ×' + w.r + ' · 🔱정수 ×' + w.e + ' · 신화 확률 ×' + w.m + '</div></div>'; };
       const def = k => dg && dg.tower ? { n: (k + 1) + '층', ic: '♾️', map: 12 + k % 10, s: ST[k % 10].s, A: ST[k % 10].A, hp: 2.5 * Math.pow(1.2, k), atk: 1 + 0.08 * k, t: 100, ess: 1 + Math.floor(k / 5), rg: Math.min(6, 2 + Math.floor(k / 8)) } : ST[k];
       const unit = () => dg && dg.tower ? '층' : '단계';
       let dg = null, ui = null, panel = null, wasP = false;
@@ -6286,8 +6299,9 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
         clearEnemies(); state.enemiesToSpawn = 0;
         try { state.player.x = 0; state.player.z = 0; state.player.hp = Math.min(state.player.maxHp, state.player.hp + state.player.maxHp * (k ? 0.35 : 1)); } catch (e) {}
         spawnEnemy(true); const b = state.enemies[state.enemies.length - 1];
-        if (dg.tower) b.tw = k; else b.dg = k; b.hp = b.maxHp = Math.round(b.maxHp * S.hp); b.atk = Math.round(b.atk * S.atk); b.name = '🏰 ' + b.name;
-        dg.boss = b; dg.left = S.t; timerEl().style.display = 'block';
+        if (dg.tower) b.tw = k; else b.dg = k; const _w = WKm(); window.__wkM = _w.m; b.hp = b.maxHp = Math.round(b.maxHp * S.hp * _w.hp); b.atk = Math.round(b.atk * S.atk * _w.atk); b.name = '🏰 ' + b.name;
+        dg.boss = b; dg.left = Math.round(S.t * _w.t); timerEl().style.display = 'block';
+        if (k === 0) toast(WKm().ic + ' 이번 주 변이: ' + WKm().n + ' — ' + WKm().d, 'text-fuchsia-300');
         toast(dg.tower ? '♾️ 무한의 탑 ' + (k + 1) + '층' : S.ic + ' ' + (k + 1) + '단계 — ' + S.n, 'text-rose-300');
         try { FX2.bossIntro(S.ic + ' ' + S.n, 0); } catch (e) {}
       }
@@ -6315,9 +6329,9 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
       function ridx() { return 6 + Math.floor(Math.random() * 4); }
       function onTower(e) {
         const k = e.tw, S = def(k), w = state.wave || 1;
-        D.tbest = Math.max(D.tbest || 0, k + 1); D.ess += S.ess;
-        const gold = Math.round((1500 + w * 70) * (1 + k * 0.35)), sh = 3 + Math.floor(k / 2); state.gold += gold; state.shards += sh;
-        let msg = '♾️ ' + (k + 1) + '층 클리어! 💰' + gold + ' 💎' + sh + ' 🔱+' + S.ess;
+        D.tbest = Math.max(D.tbest || 0, k + 1); D.ess += Math.round(S.ess * WKm().e);
+        const gold = Math.round((1500 + w * 70) * (1 + k * 0.35) * WKm().r), sh = Math.round((3 + Math.floor(k / 2)) * WKm().r); state.gold += gold; state.shards += sh;
+        let msg = '♾️ ' + (k + 1) + '층 클리어! 💰' + gold + ' 💎' + sh + ' 🔱+' + Math.round(S.ess * WKm().e);
         if (k % 5 === 4) { try { const r = GEAR.give(S.rg + (Math.random() < 0.3 ? 1 : 0), ridx(), true); if (r) setTimeout(() => { try { GEAR.popup(r, 0); } catch (x) {} }, 500); } catch (x) {} msg += ' · 룬 확정'; }
         const MS = { 4: [30, 5], 9: [60, 10], 19: [120, 20], 29: [200, 30], 49: [400, 60], 74: [600, 100], 99: [1000, 150] };
         D.tms = D.tms || {}; if (MS[k] && !D.tms[k]) { D.tms[k] = 1; state.shards += MS[k][0]; D.ess += MS[k][1]; msg += ' 🏅최초 돌파 보너스 💎' + MS[k][0] + ' 🔱' + MS[k][1]; }
@@ -6328,12 +6342,12 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
         if (dg && dg.tower && e.tw != null) return onTower(e);
         if (!dg || e.dg == null) return;
         const k = e.dg, S = ST[k], w = state.wave || 1;
-        D.best = Math.max(D.best, k + 1); D.ess += S.ess;
+        D.best = Math.max(D.best, k + 1); D.ess += Math.round(S.ess * WKm().e);
         let g = S.rg + (Math.random() < 0.3 ? 1 : 0); g = Math.min(6, g);
         try { const r = GEAR.give(g, ridx(), true); if (r) setTimeout(() => { try { GEAR.popup(r, 0); } catch (x) {} }, 500); } catch (x) {}
-        const gold = Math.round((2000 + w * 80) * (1 + k * 0.6)), sh = 6 + k * 2; state.gold += gold; state.shards += sh;
+        const gold = Math.round((2000 + w * 80) * (1 + k * 0.6) * WKm().r), sh = Math.round((6 + k * 2) * WKm().r); state.gold += gold; state.shards += sh;
         try { GEAR.changed(); } catch (x) {}
-        toast('🏰 ' + (k + 1) + '단계 클리어! 🔱정수 +' + S.ess + ' · 룬 확정 · 💰' + gold + ' 💎' + sh, 'text-amber-300');
+        toast('🏰 ' + (k + 1) + '단계 클리어! 🔱정수 +' + Math.round(S.ess * WKm().e) + ' · 룬 확정 · 💰' + gold + ' 💎' + sh, 'text-amber-300');
         if (k >= ST.length - 1) {
           D.clears++; D.ess += 30; state.shards += 60;
           try { const r2 = GEAR.give(Math.min(7, 6 + (Math.random() < 0.3 ? 1 : 0)), ridx(), true); if (r2) setTimeout(() => { try { GEAR.popup(r2, 1); } catch (x) {} }, 1200); } catch (x) {}
@@ -6355,6 +6369,7 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
           return;
         }
         dg.left -= 0.25;
+        if (WKm().poison && dg.boss && dg.boss.hp > 0) { try { const P = state.player; P.hp = Math.max(1, P.hp - P.maxHp * 0.003); } catch (e) {} }
         if (ui) ui.textContent = dg.tower ? '♾️ ' + (dg.k + 1) + '층 · ' + Math.max(0, Math.ceil(dg.left)) + '초' : '🏰 ' + S.ic + ' ' + (dg.k + 1) + '/' + ST.length + ' · ' + Math.max(0, Math.ceil(dg.left)) + '초';
         if (dg.boss && dg.boss.hp > 0 && dg.left <= 0) { try { scene.remove(dg.boss.mesh); } catch (e) {} dg.boss.hp = 0; end('⏱️ 시간 초과! ' + (dg.tower ? '무한의 탑' : '보스 러시') + ' 종료 — ' + dg.k + unit() + '까지 클리어', 'text-rose-300'); }
       }
@@ -6375,7 +6390,7 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
         const b = (id, t, c) => `<button data-sh="${id}" style="padding:8px;border-radius:10px;border:1px solid ${D.ess >= c ? '#fbbf24' : '#334155'};background:${D.ess >= c ? '#422006' : '#0f172a'};color:${D.ess >= c ? '#fde68a' : '#64748b'};font-weight:800;font-size:12px;text-align:left">${t}<span style="float:right">🔱 ${c}</span></button>`;
         panel.innerHTML = `<div class="cd"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px;color:#fbcfe8">🏰 보스 러시 던전</b><button id="bdg-x" style="padding:3px 10px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-weight:800">✕ 닫기</button></div>
 <div style="margin:6px 0;line-height:1.55;color:#cbd5e1">전용 3D 맵 10곳을 차례로 돌며 보스 10마리와 연달아 싸웁니다. 입장 제한은 없고, 지거나 시간이 끝나면 던전만 끝나고 원래 웨이브로 돌아옵니다. 단계마다 <b style="color:#fde68a">룬이 확정</b>으로 나오고, 신화 유물이 나올 확률이 일반 보스보다 훨씬 높습니다.</div>
-<div style="padding:6px 8px;border-radius:10px;background:#0b1220;margin-bottom:6px;font-weight:800">🏆 최고 기록 ${D.best}/10단계 · 완주 ${D.clears}회 · 도전 ${D.runs}회 &nbsp; <span style="color:#fde68a">🔱 정수 ${D.ess}</span></div>
+${wkHtml()}<div style="padding:6px 8px;border-radius:10px;background:#0b1220;margin-bottom:6px;font-weight:800">🏆 최고 기록 ${D.best}/10단계 · 완주 ${D.clears}회 · 도전 ${D.runs}회 &nbsp; <span style="color:#fde68a">🔱 정수 ${D.ess}</span></div>
 <div style="display:flex;flex-direction:column;gap:5px">${mc}</div>
 <button id="bdg-go" style="width:100%;margin:10px 0 8px;padding:12px;border-radius:14px;border:2px solid #fbbf24;background:linear-gradient(180deg,#fbbf24,#d97706);color:#1c1917;font-weight:900;font-size:15px">⚔️ 1단계부터 입장</button>
 <div style="padding:8px;border-radius:12px;background:linear-gradient(135deg,#1e1b4b,#312e81);border:1px solid #818cf8;margin-bottom:8px"><b style="color:#c7d2fe">♾️ 무한의 탑</b> <span style="color:#a5b4fc;font-size:11px">최고 ${D.tbest || 0}층 · 도전 ${D.truns || 0}회</span><div style="font-size:10.5px;color:#a5b4fc;line-height:1.5;margin:3px 0 6px">층마다 보스가 강해지는 끝없는 도전. 5층마다 룬 확정, 최초 돌파 보너스, 5층 단위로 신화 유물 기회. 지거나 시간이 끝나면 끝나고 원래 웨이브로 돌아옵니다.</div><button id="bdg-tw" style="width:100%;padding:10px;border-radius:12px;border:2px solid #818cf8;background:linear-gradient(180deg,#6366f1,#4338ca);color:#fff;font-weight:900;font-size:14px">♾️ ${(D.tbest || 0) ? '1층부터 다시 도전' : '무한의 탑 입장'}</button></div>
