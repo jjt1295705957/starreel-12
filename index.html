@@ -3054,7 +3054,8 @@
     function applyBiome(stage, announce) {
       if (stage === CUR_STAGE) return;
       CUR_STAGE = stage;
-      const _ov = window.__mapOv, B = _ov && _ov.B ? _ov.B : BIOMES[(_ov ? _ov.s : stage) % 4], PM = _ov ? { m: MAPS[_ov.i], i: _ov.i } : pickMap(stage), MA = mapArena(PM.m), S = { n: PM.m.n + ' · ' + MAPX.name(PM.i) + '형', pts: MA.pts };
+      const _dg = window.__mapOv; let _ov = _dg; if (!_ov) { try { _ov = REG.ov(stage); } catch (e) { _ov = null; } }
+      const B = _ov && _ov.B ? _ov.B : BIOMES[(_ov ? _ov.s : stage) % 4], PM = _ov ? { m: MAPS[_ov.i], i: _ov.i } : pickMap(stage), MA = mapArena(PM.m), S = { n: PM.m.n + ' · ' + MAPX.name(PM.i) + '형', pts: MA.pts };
       CUR = B; CURSHAPE = S; arena.pts = S.pts; arena.R = Math.max(...S.pts.map(p => Math.hypot(p[0], p[1])));
       clearBiome();
       // 바닥: 3D 맵
@@ -3074,7 +3075,7 @@
       dirLight.color.setHex(B.dir); dirLight.intensity = B.dirI; rimLight.color.setHex(B.rim);
       runeRings.forEach(r => r.material.color.setHex(B.accent));
       FX3.setup(PM.i, B, announce);
-      try { if (!_ov) WT.apply(stage, B, announce); } catch (e) { console.warn('WT', e); }
+      try { if (!_dg) WT.apply(stage, B, announce); } catch (e) { console.warn('WT', e); }
       // 플레이어/동료를 새 맵 안으로
       const cp = clampToArena(state.player.x, state.player.z, 2); state.player.x = cp.x; state.player.z = cp.z;
       state.allies.forEach(a => { const c = clampToArena(a.x, a.z, 1.5); a.x = c.x; a.z = c.z; });
@@ -3960,6 +3961,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       showToast(`WAVE ${w} 시작!`, 'text-cyan-300');
       try { STORY.onWave(w); } catch (e) {}
       try { FEAT.onWave(w); } catch (e) {}
+      try { REG.onWave(w); } catch (e) {}
       if (w % 5 === 0) {
         GameAudio.bossWarn();
         spawnEnemy(true);
@@ -3992,6 +3994,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       });
       if (isBoss) { const _b = state.enemies[state.enemies.length - 1]; BOSSX.apply(_b); BOSSX.intro(_b); try { STORY.onBossSpawn(_b); } catch (e) {} }
       try { FEAT.onSpawn(state.enemies[state.enemies.length - 1]); } catch (e) {}
+      try { REG.scale(state.enemies[state.enemies.length - 1], isBoss); } catch (e) {}
     }
 
     /* ============================================================
@@ -4075,6 +4078,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
     }
 
     function onEnemyKilled(enemy) {
+      try { REG.onKill(enemy); } catch (e) {}
       try { if (GEAR.pb().u_hea && state.player && state.player.hp > 0) state.player.hp = Math.min(state.player.maxHp, state.player.hp + state.player.maxHp * 0.03); } catch (e) {}
       state.vfx.push({ type: 'die', mesh: enemy.mesh, life: 0.4, maxLife: 0.4 });
       state.kills++;
@@ -5499,7 +5503,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       let lvl = 2, bgmOn = true;
       try { const v = localStorage.getItem(KEY); if (v != null && v !== '') lvl = Math.max(0, Math.min(3, +v || 0)); } catch (e) {}
       try { const v = localStorage.getItem(KEY + '_bgm'); if (v != null) bgmOn = v === '1'; } catch (e) {}
-      const APP_VER = 'starreel-rpg-v18', APP_VER_LABEL = 'v18';
+      const APP_VER = 'starreel-rpg-v19', APP_VER_LABEL = 'v19';
       const LN = ['끔', '낮음', '보통', '최대'];
       const SKEY = KEY + '_set'; let ST = { bv: 80, sv: 80, calm: 0, bk: 0 };
       try { Object.assign(ST, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
@@ -6453,7 +6457,7 @@ ${wkHtml()}<div style="padding:6px 8px;border-radius:10px;background:#0b1220;mar
       function spawnGob() {
         if (gob) return false;
         try {
-          spawnEnemy(false); const e = state.enemies[state.enemies.length - 1]; if (!e) return false;
+          window.__noElite = 1; try { spawnEnemy(false); } finally { window.__noElite = 0; } const e = state.enemies[state.enemies.length - 1]; if (!e) return false;
           const king = R() < 0.1;
           e.gob = king ? 2 : 1; e.name = king ? '👑 황금 고블린 왕' : '💰 황금 고블린'; e.maxHp = e.hp = Math.round(e.maxHp * (king ? 14 : 7)); e.atk = 0; e.speed = 0; e.atkCd = 1e9;
           try { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: 0xffd34d, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); const h = (e.mesh.userData.baseH || 2); sp.scale.set(h * 2.6, h * 2.6, 1); sp.position.y = h * 0.55; e.mesh.add(sp); } catch (x) {}
@@ -6583,6 +6587,57 @@ ${wkHtml()}<div style="padding:6px 8px;border-radius:10px;background:#0b1220;mar
         setTimeout(refreshBtn, 1500);
       }
       return { init, open, close, refreshBtn };
+    })();
+    // ===== 지역(챕터) 시스템: 10웨이브마다 새 지역 · 몬스터 단계 상승 · 정예 =====
+    const REG = (function () {
+      const KEY = 'starreel_fx2_reg';
+      let D = { max: 0 }; try { const v = JSON.parse(localStorage.getItem(KEY) || 'null'); if (v && typeof v.max === 'number') D = v; } catch (e) {}
+      const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} };
+      const SEQ = [2, 8, 0, 3, 5, 1, 9, 10, 6, 11, 4, 7, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];
+      const NAMES = ['여명의 초원', '성채 접경', '변방 협곡', '풍요의 농경지', '폭풍의 해안', '오로라의 수문', '고대의 성역', '망자와 심해', '빙하와 화염', '기계 문명', '천공과 심연'];
+      const VAR = ['', '밤', '노을'];
+      const SEAS = i => { for (let s = 0; s < 4; s++) if (SEASON_MAPS[s].includes(i)) return s; return 0; };
+      const mix = (a, b, t) => { const r = (x, y) => Math.round(((x >> 16) & 255) * (1 - t) + ((y >> 16) & 255) * t) << 16 | Math.round(((x >> 8) & 255) * (1 - t) + ((y >> 8) & 255) * t) << 8 | Math.round((x & 255) * (1 - t) + (y & 255) * t); return r(a, b); };
+      function variant(B, v) {
+        const o = Object.assign({}, B);
+        if (v === 1) { o.bg = mix(B.bg, 0x050816, 0.6); o.hemiI = B.hemiI * 0.75; o.dirI = B.dirI * 0.55; o.dir = mix(B.dir, 0x7f9bff, 0.5); o.rim = mix(B.rim, 0x60a5fa, 0.5); }
+        else { o.bg = mix(B.bg, 0xff7a3d, 0.35); o.hemiS = mix(B.hemiS, 0xffb37a, 0.4); o.dir = mix(B.dir, 0xff9a5a, 0.55); o.rim = mix(B.rim, 0xfb923c, 0.5); }
+        o.name = B.name + ' (' + VAR[v] + ')'; return o;
+      }
+      function ov(stage) {
+        const n = SEQ.length, c = Math.floor(stage / n), i = SEQ[stage % n]; let o;
+        if (i >= 12) { const S = BDG.ST[i - 12]; o = { i, s: S.s, B: Object.assign({}, BIOMES[S.s], S.A) }; } else o = { i, s: SEAS(i) };
+        if (c % 3) o.B = variant(o.B || BIOMES[o.s], c % 3);
+        return o;
+      }
+      const region = w => Math.floor((w - 1) / 10);
+      const rname = r => NAMES[r % NAMES.length] + (Math.floor(r / NAMES.length) % 3 ? ' · ' + VAR[Math.floor(r / NAMES.length) % 3] + '의 변종' : '');
+      let bn = null;
+      function banner(r) {
+        if (!bn) { bn = document.createElement('div'); bn.id = 'reg-banner'; bn.style.cssText = 'position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:70;pointer-events:none;text-align:center;opacity:0;transition:opacity .5s;padding:14px 26px;border-radius:18px;background:rgba(15,23,42,.88);border:2px solid #fbbf24;box-shadow:0 0 30px rgba(251,191,36,.4)'; document.body.appendChild(bn); }
+        bn.innerHTML = '<div style="font-size:11px;letter-spacing:.3em;color:#fde68a;font-weight:800">NEW REGION</div><div style="font-size:22px;font-weight:900;color:#fff;margin:2px 0">📍 지역 ' + (r + 1) + ' · ' + rname(r) + '</div><div style="font-size:12px;color:#fcd34d;font-weight:700">몬스터가 한 단계 강해졌어요 · ⭐ 정예 몬스터 출현</div>';
+        bn.style.opacity = 1; clearTimeout(bn._t); bn._t = setTimeout(() => { bn.style.opacity = 0; }, 3600);
+      }
+      function onWave(w) {
+        if ((w - 1) % 10 !== 0) return; const r = (w - 1) / 10; if (r < 1) return;
+        banner(r);
+        if (r > D.max) { D.max = r; save(); const sh = 10 + r * 5; state.shards += sh; setTimeout(() => { try { showToast('🗺️ 새 지역 첫 도달 보너스! 💎 +' + sh, 'text-amber-300'); } catch (e) {} }, 1200); }
+      }
+      function elite(e) {
+        e.elite = 1; e.maxHp = e.hp = Math.round(e.maxHp * 2.2); e.atk = Math.round(e.atk * 1.4); e.name = '⭐ ' + e.name;
+        try { e.mesh.scale.multiplyScalar(1.25); const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.2, 24), new THREE.MeshBasicMaterial({ color: 0xfb923c, transparent: true, opacity: 0.85, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.07; e.mesh.add(ring); } catch (x) {}
+      }
+      function scale(e, isBoss) {
+        if (window.__bdg) return; const r = region(state.wave); if (r <= 0) return;
+        const rr = Math.min(r, 15); e.maxHp = e.hp = Math.round(e.maxHp * Math.pow(1.3, rr)); e.atk = Math.round(e.atk * Math.pow(1.15, rr));
+        if (!isBoss && !window.__noElite && Math.random() < Math.min(0.35, 0.08 + 0.03 * r)) elite(e);
+      }
+      function onKill(e) {
+        if (!e || !e.elite) return; const g = Math.round(40 + (state.wave || 1) * 10); state.gold += g;
+        if (Math.random() < 0.15) state.shards += 1;
+        try { addDamageFloat(e.x, 2.7, e.z, '⭐+' + g, false, '#fbbf24'); } catch (x) {}
+      }
+      return { ov, onWave, scale, onKill, region, rname, D, SEQ };
     })();
     function beginGame(continueSave) {
       GameAudio.init();

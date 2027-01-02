@@ -1,5 +1,5 @@
 // 별빛 릴 RPG 3D 강화판: 인터넷 되면 최신, 안 되면 저장본
-const VERSION='starreel-rpg-v18';
+const VERSION='starreel-rpg-v19';
 const FILES=['./','./index.html','./manifest.json','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./apple-touch-icon.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==VERSION).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
