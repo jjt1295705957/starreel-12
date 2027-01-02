@@ -850,6 +850,7 @@
       const MY_N = [['신검', '성검', '뇌신도', '천검', '명왕검', '파멸창'], ['신관', '왕관', '월계관', '천공의 투구'], ['신갑', '성의', '용린갑', '신의 갑주'], ['신수갑', '권갑', '천룡 건틀릿'], ['신보', '천보 장화', '질풍화'], ['신환', '영겁의 반지', '성반지'], ['파멸의 신룬'], ['마도의 신룬'], ['수호의 신룬'], ['생명의 신룬']];
       const MY_L = ['태초의 별이 남긴 마지막 조각이 당신의 손에 깃들었습니다.', '이 빛을 본 자는 아직 아무도 없다고 전해집니다.', '신들의 황혼 속에서 잠들어 있던 유물이 깨어났습니다.', '운명이 당신을 선택했습니다. 전설은 이제 시작입니다.', '별빛 릴이 당신에게만 허락한 단 하나의 힘.', '천 년에 한 번 열린다는 신화의 문이 열렸습니다.'];
       const pick = a => a[Math.floor(R() * a.length)];
+      const MYCAP = 30, myCount = () => Object.values(state.items).filter(x => x.my).length;
       function mythicGen() {
         const r = R(), g = r < 0.005 ? 9 : r < 0.02 ? 8 : r < 0.08 ? 7 : 6;
         const s = R() < 0.14 ? 6 + Math.floor(R() * 4) : Math.floor(R() * 6);
@@ -865,7 +866,9 @@
         state.mp = state.mp || 0;
         const ch = Math.min(dgb || tw ? 0.2 : 0.05, base + state.mp * 0.0008);
         if (R() >= ch * ((dgb || tw) ? (window.__wkM || 1) : 1)) { state.mp++; return null; }
-        state.mp = 0; const it = mythicGen(); changed();
+        state.mp = 0;
+        if (myCount() >= MYCAP) { state.shards += 100; try { showToast('🌟 신화 유물 보유 한도(' + MYCAP + '개)! 💎 100으로 전환됐어요', 'text-amber-300'); } catch (e) {} return null; }
+        const it = mythicGen(); changed();
         setTimeout(() => { try { showToast('🌟 신화 유물 획득!', 'text-amber-300'); } catch (e) {} try { if (!FX2.mythic(it)) popup(it, 0); } catch (e) {} }, 700);
         return it;
       }
@@ -1194,7 +1197,7 @@
         const fa = document.querySelector('#modal-body [data-act="fall"]'); if (fa) fa.onclick = () => { const n = fuseAll(); lastFuse = n ? `⚡ ${n}회 합성 완료` : '합성할 수 있는 조합이 없습니다'; if (n) { try { GameAudio.levelUp(); } catch (e) {} } renderFuse(); };
       }
       function open() { render(); }
-      return { SLOTS, GR, setCalc, nameOf, exTxt, sklMul: () => 1 + pb().skl, defMul: () => Math.max(0.4, 1 - pb().def), mythicGen, mythicRoll, fuse, pool, fuseAll, give, boom, popup, onKill, drop, pb, hb, elemMult, expMult, ensureStart, update, open, changed, tierOf, enhance, itemAt, slotsOf, rate, val, icon, get ver() { return ver; } };
+      return { SLOTS, GR, MYCAP, myCount, setCalc, nameOf, exTxt, sklMul: () => 1 + pb().skl, defMul: () => Math.max(0.4, 1 - pb().def), mythicGen, mythicRoll, fuse, pool, fuseAll, give, boom, popup, onKill, drop, pb, hb, elemMult, expMult, ensureStart, update, open, changed, tierOf, enhance, itemAt, slotsOf, rate, val, icon, get ver() { return ver; } };
     }());
 
 
@@ -4878,8 +4881,8 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       /* ---- 일지 ---- */
       function rebirth() {
         if (!S.end2) return;
-        if (!confirm('별빛 환생을 하면 웨이브·장비·영웅이 처음부터 시작됩니다.\n영구 보너스(+5%), 칭호, 🌟 신화 유물은 유지돼요. 진행할까요?')) return;
-        try { const rl = Object.values(state.items).filter(x => x.my); if (rl.length) localStorage.setItem('starreel_fx2_relics', JSON.stringify(rl)); } catch (e) {}
+        if (!confirm('별빛 환생을 하면 웨이브·장비·영웅이 처음부터 시작됩니다.\n영구 보너스(+5%), 칭호, 🌟 신화 유물은 최대 6개(등급·강화가 높은 순)까지 유지돼요. 진행할까요?')) return;
+        try { const rl = Object.values(state.items).filter(x => x.my).sort((a, b) => b.g - a.g || (b.lv || 0) - (a.lv || 0)).slice(0, 6); if (rl.length) localStorage.setItem('starreel_fx2_relics', JSON.stringify(rl)); } catch (e) {}
         S.reb = (S.reb || 0) + 1; S.frags = []; S.seen = {}; S.end = 0; S.end2 = 0; save();
         window.__noSave = true;
         try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
@@ -5496,7 +5499,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       let lvl = 2, bgmOn = true;
       try { const v = localStorage.getItem(KEY); if (v != null && v !== '') lvl = Math.max(0, Math.min(3, +v || 0)); } catch (e) {}
       try { const v = localStorage.getItem(KEY + '_bgm'); if (v != null) bgmOn = v === '1'; } catch (e) {}
-      const APP_VER = 'starreel-rpg-v17', APP_VER_LABEL = 'v17';
+      const APP_VER = 'starreel-rpg-v18', APP_VER_LABEL = 'v18';
       const LN = ['끔', '낮음', '보통', '최대'];
       const SKEY = KEY + '_set'; let ST = { bv: 80, sv: 80, calm: 0, bk: 0 };
       try { Object.assign(ST, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
@@ -6378,6 +6381,7 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
       function closePanel(keep) { if (!panel) return; panel.remove(); panel = null; if (!keep && !wasP) { try { state.paused = false; state.manualPause = false; const pb = document.getElementById('btn-pause'); if (pb) pb.textContent = '⏸'; } catch (e) {} } }
       function shop(id) {
         const costs = [8, 15, 150]; if (D.ess < costs[id]) { toast('🔱 정수가 부족합니다', 'text-rose-400'); return; }
+        if (id === 2 && GEAR.myCount() >= GEAR.MYCAP) { toast('🌟 신화 유물 보유 한도(' + GEAR.MYCAP + '개)에 도달했어요', 'text-rose-400'); return; }
         D.ess -= costs[id];
         if (id === 0) { state.shards += 40; toast('💎 +40', 'text-cyan-300'); }
         else if (id === 1) { try { const r = GEAR.give(4, ridx(), false); GEAR.changed(); } catch (e) {} }
@@ -6395,7 +6399,7 @@ ${wkHtml()}<div style="padding:6px 8px;border-radius:10px;background:#0b1220;mar
 <button id="bdg-go" style="width:100%;margin:10px 0 8px;padding:12px;border-radius:14px;border:2px solid #fbbf24;background:linear-gradient(180deg,#fbbf24,#d97706);color:#1c1917;font-weight:900;font-size:15px">⚔️ 1단계부터 입장</button>
 <div style="padding:8px;border-radius:12px;background:linear-gradient(135deg,#1e1b4b,#312e81);border:1px solid #818cf8;margin-bottom:8px"><b style="color:#c7d2fe">♾️ 무한의 탑</b> <span style="color:#a5b4fc;font-size:11px">최고 ${D.tbest || 0}층 · 도전 ${D.truns || 0}회</span><div style="font-size:10.5px;color:#a5b4fc;line-height:1.5;margin:3px 0 6px">층마다 보스가 강해지는 끝없는 도전. 5층마다 룬 확정, 최초 돌파 보너스, 5층 단위로 신화 유물 기회. 지거나 시간이 끝나면 끝나고 원래 웨이브로 돌아옵니다.</div><button id="bdg-tw" style="width:100%;padding:10px;border-radius:12px;border:2px solid #818cf8;background:linear-gradient(180deg,#6366f1,#4338ca);color:#fff;font-weight:900;font-size:14px">♾️ ${(D.tbest || 0) ? '1층부터 다시 도전' : '무한의 탑 입장'}</button></div>
 <button id="bdg-at" style="width:100%;margin-bottom:8px;padding:8px;border-radius:12px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-weight:800">📅 출석 보상 보기</button>
-<div style="font-weight:900;color:#fde68a;margin:4px 0">🔱 정수 교환소</div><div style="display:flex;flex-direction:column;gap:5px">${b(0, '💎 파편 40개', 8)}${b(1, '🔮 상급 이상 룬 1개', 15)}${b(2, '🌟 신화 유물 1개 (무작위)', 150)}</div>
+<div style="font-weight:900;color:#fde68a;margin:4px 0">🔱 정수 교환소</div><div style="display:flex;flex-direction:column;gap:5px">${b(0, '💎 파편 40개', 8)}${b(1, '🔮 상급 이상 룬 1개', 15)}${b(2, '🌟 신화 유물 1개 (무작위) · 보유 ' + GEAR.myCount() + '/' + GEAR.MYCAP, 150)}</div>
 <div style="font-size:10px;color:#64748b;margin-top:8px;line-height:1.5">※ 던전 보스는 지금 웨이브 수준에 맞춰 강해집니다. 던전 도중 저장은 평소처럼 되며, 앱을 닫으면 던전은 사라지고 원래 웨이브로 이어집니다.</div></div>`;
         panel.querySelector('#bdg-x').onclick = () => closePanel(false);
         panel.querySelector('#bdg-go').onclick = () => enter(false);
