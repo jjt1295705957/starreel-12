@@ -2847,6 +2847,7 @@
 
     // ===== 맵 디테일 강화 (v20): 인스턴싱으로 주변 풍경 · 바닥 질감 보강 =====
     const ENH = (function () {
+      const LK = { 1: 0.72, 2: 0.68, 3: 0.5, 4: 0.5, 5: 0.8, 8: 0.85, 10: 0.52, 13: 0.72, 16: 0.5, 20: 0.5 };
       const R = () => M3._r(); const pick = a => a[Math.floor(R() * a.length)];
       const ep = (t, k) => M3.ep(t, k);
       const fz = z => z > 4 ? 0.35 : 1;
@@ -3018,9 +3019,10 @@
       const THEME = { moss: [0, 2, 5, 8, 11, 12, 14], snow: [3, 4, 5, 10, 16], sand: [1, 13], leaves: [0, 9, 11], lava: [17], tech: [18, 19], spore: [19, 12], cloud: [20] };
       const has = (k, i) => THEME[k] && THEME[k].indexOf(i) >= 0;
       function wrapDot(g, S, x, y, r) { for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { const X = x + dx, Y = y + dy; if (X + r < 0 || X - r > S || Y + r < 0 || Y - r > S) continue; g.beginPath(); g.arc(X, Y, r, 0, 7); g.fill(); } }
+      function dim(g, S, idx) { const k = LK[idx]; if (k !== undefined && k < 0.8) { g.globalAlpha = (0.8 - k) * 1.2; g.fillStyle = '#1b2438'; g.fillRect(0, 0, S, S); g.globalAlpha = 1; } }
       function tune(tex, idx, kind) {
         try {
-          const c = tex.image, g = c.getContext('2d'), S = c.width; const rr = Math.random;
+          const c = tex.image, g = c.getContext('2d'), S = c.width; const rr = Math.random; dim(g, S, idx);
           if (kind !== 'ice') { g.strokeStyle = 'rgba(0,0,0,0.26)'; g.lineWidth = 1.4; for (let i = 0; i < 9; i++) { let x = rr() * S, y = rr() * S; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (rr() - 0.5) * 60; y += (rr() - 0.5) * 60; g.lineTo(x, y); } g.stroke(); } }
           const blot = (col, a, n, r0, r1) => { g.fillStyle = col; g.globalAlpha = a; for (let i = 0; i < n; i++) wrapDot(g, S, rr() * S, rr() * S, r0 + rr() * (r1 - r0)); g.globalAlpha = 1; };
           if (has('moss', idx)) blot('#4f8a3a', 0.15, 12, 10, 28);
@@ -3035,7 +3037,7 @@
       }
       function tuneG(tex, idx, gk) {
         try {
-          const c = tex.image, g = c.getContext('2d'), S = c.width, rr = Math.random, base = gk[1];
+          const c = tex.image, g = c.getContext('2d'), S = c.width, rr = Math.random, base = gk[1]; dim(g, S, idx);
           for (let i = 0; i < 22; i++) { const d = (rr() - 0.5) * 46, sh = M3.shade ? M3.shade(base, d) : base; g.fillStyle = sh; g.globalAlpha = 0.3; wrapDot(g, S, rr() * S, rr() * S, 26 + rr() * 60); }
           g.globalAlpha = 1;
           if (has('moss', idx) || idx === 8 || idx === 2) { g.strokeStyle = 'rgba(40,110,40,0.5)'; g.lineWidth = 1.2; for (let i = 0; i < 260; i++) { const x = rr() * S, y = rr() * S; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rr() - 0.5) * 4, y - 4 - rr() * 5); g.stroke(); } }
@@ -3043,7 +3045,9 @@
         } catch (e) {}
         return tex;
       }
-      return { run, tune, tuneG };
+      /* ----- 밝기 보정: 하얀 바닥 맵이 빛에 날아가지 않게 조명 세기를 낮춤 ----- */
+      function lit(B, idx) { const k = LK[idx] !== undefined ? LK[idx] : 0.9; const o = Object.assign({}, B); o.hemiI = B.hemiI * k; o.dirI = B.dirI * k; if (k < 0.8) o.fog = B.fog * 0.7; return o; }
+      return { run, tune, tuneG, lit };
     })();
     function build3dMap(idx) {
       const def = MAP3D[idx](), grp = new THREE.Group();
@@ -3256,7 +3260,7 @@
       if (stage === CUR_STAGE) return;
       CUR_STAGE = stage;
       const _dg = window.__mapOv; let _ov = _dg; if (!_ov) { try { _ov = REG.ov(stage); } catch (e) { _ov = null; } }
-      const B = _ov && _ov.B ? _ov.B : BIOMES[(_ov ? _ov.s : stage) % 4], PM = _ov ? { m: MAPS[_ov.i], i: _ov.i } : pickMap(stage), MA = mapArena(PM.m), S = { n: PM.m.n + ' · ' + MAPX.name(PM.i) + '형', pts: MA.pts };
+      const B = ENH.lit(_ov && _ov.B ? _ov.B : BIOMES[(_ov ? _ov.s : stage) % 4], _ov ? _ov.i : -1), PM = _ov ? { m: MAPS[_ov.i], i: _ov.i } : pickMap(stage), MA = mapArena(PM.m), S = { n: PM.m.n + ' · ' + MAPX.name(PM.i) + '형', pts: MA.pts };
       CUR = B; CURSHAPE = S; arena.pts = S.pts; arena.R = Math.max(...S.pts.map(p => Math.hypot(p[0], p[1])));
       clearBiome();
       // 바닥: 3D 맵
@@ -5704,7 +5708,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       let lvl = 2, bgmOn = true;
       try { const v = localStorage.getItem(KEY); if (v != null && v !== '') lvl = Math.max(0, Math.min(3, +v || 0)); } catch (e) {}
       try { const v = localStorage.getItem(KEY + '_bgm'); if (v != null) bgmOn = v === '1'; } catch (e) {}
-      const APP_VER = 'starreel-rpg-v20', APP_VER_LABEL = 'v20';
+      const APP_VER = 'starreel-rpg-v21', APP_VER_LABEL = 'v21';
       const LN = ['끔', '낮음', '보통', '최대'];
       const SKEY = KEY + '_set'; let ST = { bv: 80, sv: 80, calm: 0, bk: 0 };
       try { Object.assign(ST, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
