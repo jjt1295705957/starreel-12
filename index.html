@@ -51,6 +51,12 @@
       z-index: 0;
       touch-action: none;
     }
+    /* 저사양 자동 절약: 흐림 효과 끄고 불투명 배경 */
+    body.lowfx, body.lowfx * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+    body.lowfx .glass { background: rgba(9, 15, 29, 0.93) !important; }
+    body.lowfx .glass-gold { background: rgba(15, 14, 24, 0.95) !important; }
+    body.lowfx #modal-backdrop { background: rgba(2, 6, 23, 0.9) !important; }
+    body.lowfx #title-screen { background: rgba(2, 6, 23, 0.7) !important; }
     /* Glassmorphism panels */
     .glass {
       background: rgba(9, 15, 29, 0.80);
@@ -3840,6 +3846,8 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       },
       set(l) {
         this.lvl = l;
+        try { document.body.classList.toggle('lowfx', l >= 1); } catch (e) {}
+        try { dirLight.castShadow = l < 2; } catch (e) {}
         try { const r = l === 0 ? this.dpr : l === 1 ? Math.min(this.dpr, 1.5) : 1; if (renderer.getPixelRatio() !== r) { renderer.setPixelRatio(r); onResize(); } } catch (e) {}
         try { if (typeof showToast === 'function' && l > 0) showToast('⚙️ 프레임이 낮아 화질을 자동으로 낮췄어요', ''); } catch (e) {}
       }
@@ -5484,7 +5492,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       let lvl = 2, bgmOn = true;
       try { const v = localStorage.getItem(KEY); if (v != null && v !== '') lvl = Math.max(0, Math.min(3, +v || 0)); } catch (e) {}
       try { const v = localStorage.getItem(KEY + '_bgm'); if (v != null) bgmOn = v === '1'; } catch (e) {}
-      const APP_VER = 'starreel-rpg-v15', APP_VER_LABEL = 'v15';
+      const APP_VER = 'starreel-rpg-v16', APP_VER_LABEL = 'v16';
       const LN = ['끔', '낮음', '보통', '최대'];
       const SKEY = KEY + '_set'; let ST = { bv: 80, sv: 80, calm: 0, bk: 0 };
       try { Object.assign(ST, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
