@@ -797,12 +797,29 @@
         try { const st = getPlayerStats(), pl = state.player; if (pl && state.started) { const ratio = pl.maxHp > 0 ? pl.hp / pl.maxHp : 1; pl.maxHp = st.maxHp; pl.hp = Math.min(pl.maxHp, Math.max(1, Math.round(pl.maxHp * ratio))); } } catch (e) {}
         try { saveGame(); } catch (e) {}
       }
+      const SETD = [[2, [[3, '공격력 +5%', { atk: 0.05 }], [6, '최대 체력 +10%', { hp: 0.10 }]]], [4, [[3, '공격력 +10% · 치명타 +3%', { atk: 0.10, crit: 0.03 }], [6, '공격속도 +8% · 경험치 +10%', { aspd: 0.08, exp: 0.10 }]]], [6, [[3, '공격력 +20% · 스킬 피해 +15%', { atk: 0.20, skl: 0.15 }], [6, '공격력 +30% · 피해 감소 +10% · 골드 +20%', { atk: 0.30, def: 0.10, gold: 0.20 }]]]];
+      const RUNE_SET = { n: '룬 완성', txt: '공격력 +8% · 체력 +8% · 스킬 피해 +8%', add: { atk: 0.08, hp: 0.08, skl: 0.08 } };
+      function setCalc() {
+        const add = {}, lines = []; const put = (a) => { for (const k in a) add[k] = (add[k] || 0) + a[k]; };
+        for (const [t, tiers] of SETD) {
+          let c = 0; for (let s = 0; s < 6; s++) { const it = itemAt('P', s); if (it && it.g >= t) c++; }
+          tiers.forEach(([need, txt, b]) => { const on = c >= need; if (on) put(b); lines.push({ name: GR[t].n + ' 이상 ' + need + '부위', have: c, need, on, txt }); });
+        }
+        let rc = 0; for (let s = 6; s < 10; s++) if (itemAt('P', s)) rc++;
+        const ron = rc >= 4; if (ron) put(RUNE_SET.add); lines.push({ name: '룬 4종 모두 착용', have: rc, need: 4, on: ron, txt: RUNE_SET.txt });
+        return { add, lines };
+      }
+      function setHtml() {
+        const L = setCalc().lines;
+        return '<div style="margin-top:6px;padding:6px 8px;border-radius:10px;background:#0b1220;border:1px solid #334155"><div style="font-size:11px;font-weight:900;color:#fde68a;margin-bottom:3px">🧩 세트 효과 <span style="font-weight:600;color:#94a3b8">(주인공)</span></div>' + L.map(l => `<div style="font-size:10.5px;line-height:1.55;color:${l.on ? '#fde68a' : '#64748b'};font-weight:${l.on ? 800 : 600}">${l.on ? '✔' : '○'} ${l.name} (${Math.min(l.have, l.need)}/${l.need}) — ${l.txt}</div>`).join('') + '</div>';
+      }
       function pb() {
         const key = ver + '|' + state.squad.join(',');
         if (cache && ckey === key) return cache;
         const o = { atk: 0, hp: 0, aspd: 0, mspd: 0, crit: 0, gold: 0, exp: 0, skl: 0, def: 0 };
         for (let s = 0; s < 10; s++) { const it = itemAt('P', s); if (!it) continue; const v = val('P', it); if (s === 0 || s === 6) o.atk += v; else if (s === 1) o.crit += v; else if (s === 2 || s === 9) o.hp += v; else if (s === 3) o.aspd += v; else if (s === 4) o.mspd += v; else if (s === 5) o.exp += v; else if (s === 7) o.skl += v; else if (s === 8) o.def += v; (it.ex || []).forEach(e => { if (o[e[0]] != null) o[e[0]] += e[1]; }); }
         state.squad.forEach(id => { const a = itemAt(id, 2), b = itemAt(id, 4); if (a) o.hp += val(id, a); if (b) o.gold += val(id, b); });
+        { const sc = setCalc(); for (const k in sc.add) o[k] = (o[k] || 0) + sc.add[k]; }
         ckey = key; cache = o; return o;
       }
       function hb(id) { const o = { atk: 0, aspd: 0, crit: 0, el: 0 }, w = itemAt(id, 0), h = itemAt(id, 1), g = itemAt(id, 3), r = itemAt(id, 5); if (w) o.atk = val(id, w); if (h) o.crit = val(id, h); if (g) o.aspd = val(id, g); if (r) o.el = val(id, r); return o; }
@@ -835,9 +852,10 @@
         state.items[it.id] = it; ver++; cache = null; return it;
       }
       function mythicRoll(en) {
-        const real = !!(en && en.isBoss), dgb = !!(en && en.dg != null), base = dgb ? [0.02, 0.025, 0.03, 0.035, 0.04, 0.05, 0.06, 0.07, 0.09, 0.15][en.dg] : real ? 0.02 : 0.008;
+        const real = !!(en && en.isBoss), dgb = !!(en && en.dg != null), tw = !!(en && en.tw != null); if (tw && (en.tw + 1) % 5) return null;
+        const base = tw ? 0.03 + Math.min(0.07, en.tw * 0.0015) : dgb ? [0.02, 0.025, 0.03, 0.035, 0.04, 0.05, 0.06, 0.07, 0.09, 0.15][en.dg] : real ? 0.02 : 0.008;
         state.mp = state.mp || 0;
-        const ch = Math.min(dgb ? 0.2 : 0.05, base + state.mp * 0.0008);
+        const ch = Math.min(dgb || tw ? 0.2 : 0.05, base + state.mp * 0.0008);
         if (R() >= ch) { state.mp++; return null; }
         state.mp = 0; const it = mythicGen(); changed();
         setTimeout(() => { try { showToast('🌟 신화 유물 획득!', 'text-amber-300'); } catch (e) {} try { if (!FX2.mythic(it)) popup(it, 0); } catch (e) {} }, 700);
@@ -1090,7 +1108,7 @@
         openModal('🛡️ 장비 강화', `<div style="display:flex;flex-direction:column;gap:10px">${modeTabs()}
           <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800"><span>💰 ${state.gold} · 💎 ${state.shards}</span><span style="color:#94a3b8;font-size:10px">빛: ${legend}</span></div>
           <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:2px">${tabs}</div>
-          <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px">${grid}</div>${rgrid}
+          <div style="display:grid;grid-template-columns:repeat(6,1fr);gap:4px">${grid}</div>${rgrid}${owner === 'P' ? setHtml() : ''}
           ${detail}
           <div class="grow" style="flex-direction:column;align-items:stretch;gap:6px;padding:8px"><div style="font-size:11px;color:#94a3b8;font-weight:800">🧹 일괄 정리 <span style="font-weight:600">(장착·강화한 장비는 제외 · 두 번 눌러 실행)</span></div>
             ${['sell', 'dis'].map(k => `<div style="display:flex;gap:5px;align-items:center"><span style="font-size:11px;color:#e2e8f0;width:46px;font-weight:800">${k === 'sell' ? '💰판매' : '💎분해'}</span>${[0, 1, 2, 3].map(g => `<button class="gbtn" data-bulk="${k}:${g}" style="flex:1;color:${GR[g].c}">${GR[g].n} 이하</button>`).join('')}</div>`).join('')}</div>
@@ -1168,7 +1186,7 @@
         const fa = document.querySelector('#modal-body [data-act="fall"]'); if (fa) fa.onclick = () => { const n = fuseAll(); lastFuse = n ? `⚡ ${n}회 합성 완료` : '합성할 수 있는 조합이 없습니다'; if (n) { try { GameAudio.levelUp(); } catch (e) {} } renderFuse(); };
       }
       function open() { render(); }
-      return { SLOTS, GR, nameOf, exTxt, sklMul: () => 1 + pb().skl, defMul: () => Math.max(0.4, 1 - pb().def), mythicGen, mythicRoll, fuse, pool, fuseAll, give, boom, popup, onKill, drop, pb, hb, elemMult, expMult, ensureStart, update, open, changed, tierOf, enhance, itemAt, slotsOf, rate, val, icon, get ver() { return ver; } };
+      return { SLOTS, GR, setCalc, nameOf, exTxt, sklMul: () => 1 + pb().skl, defMul: () => Math.max(0.4, 1 - pb().def), mythicGen, mythicRoll, fuse, pool, fuseAll, give, boom, popup, onKill, drop, pb, hb, elemMult, expMult, ensureStart, update, open, changed, tierOf, enhance, itemAt, slotsOf, rate, val, icon, get ver() { return ver; } };
     }());
 
 
@@ -4052,14 +4070,15 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       DROP.gold(enemy, goldGain);
       state.exp += Math.round((enemy.isBoss ? 95 : 18) * GEAR.expMult());
       GEAR.onKill(enemy.isBoss || !!enemy.guard, enemy);
-      try { if (enemy.dg != null) BDG.onBoss(enemy); } catch (e) {}
+      try { if (enemy.dg != null || enemy.tw != null) BDG.onBoss(enemy); } catch (e) {}
+      try { if (enemy.gob) ADDICT.onGob(enemy); } catch (e) {}
       EXPL.onKill(enemy);
       ULT.onKill(enemy);
       if (enemy.isBoss) {
         const shardsGain = 4 + Math.floor(state.wave / 5);
         DROP.shard(enemy, shardsGain);
         showToast(`보스 처치! +${goldGain}G, 파편 +${shardsGain}`, 'text-amber-300');
-        try { if (!enemy.zone && enemy.dg == null) STORY.onBossDown(enemy); } catch (e) {}
+        try { if (!enemy.zone && enemy.dg == null && enemy.tw == null && !enemy.gob) STORY.onBossDown(enemy); } catch (e) {}
       } else if (Math.random() < 0.12) {
         DROP.shard(enemy, 1);
       }
@@ -4277,7 +4296,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
     const ZMIN = 0.5, ZMAX = 2.0;
     const clampZ = z => Math.max(ZMIN, Math.min(ZMAX, z));
     const _free = new Map(); let _pinch0 = 0, _zoom0 = 1;
-    const isUiTarget = t => t && t.closest && t.closest('#auto-panel, #joystick-zone, .skill-btn, .dash-btn, #menu-dock, #modal-backdrop, #hud-top, #zoom-box, #title-screen, #feat-layer, #fx2-set, #story-layer, #fx2-myth, #bdg-panel');
+    const isUiTarget = t => t && t.closest && t.closest('#auto-panel, #joystick-zone, .skill-btn, .dash-btn, #menu-dock, #modal-backdrop, #hud-top, #zoom-box, #title-screen, #feat-layer, #fx2-set, #story-layer, #fx2-myth, #bdg-panel, #att-panel');
     document.addEventListener('touchstart', e => {
       for (const t of e.changedTouches) if (!isUiTarget(t.target)) _free.set(t.identifier, [t.clientX, t.clientY]);
       if (_free.size >= 2) { const a = [..._free.values()]; _pinch0 = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) || 1; _zoom0 = camZoomT; }
@@ -5465,7 +5484,7 @@ function drawHeroKit(i,h,T,ph,rc,sk,sw,mv){
       let lvl = 2, bgmOn = true;
       try { const v = localStorage.getItem(KEY); if (v != null && v !== '') lvl = Math.max(0, Math.min(3, +v || 0)); } catch (e) {}
       try { const v = localStorage.getItem(KEY + '_bgm'); if (v != null) bgmOn = v === '1'; } catch (e) {}
-      const APP_VER = 'starreel-rpg-v13', APP_VER_LABEL = 'v13';
+      const APP_VER = 'starreel-rpg-v14', APP_VER_LABEL = 'v14';
       const LN = ['끔', '낮음', '보통', '최대'];
       const SKEY = KEY + '_set'; let ST = { bv: 80, sv: 80, calm: 0, bk: 0 };
       try { Object.assign(ST, JSON.parse(localStorage.getItem(SKEY) || '{}')); } catch (e) {}
@@ -6227,7 +6246,7 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
     /* ===================== 🏰 보스 러시 던전 ===================== */
     const BDG = (function () {
       const KEY = 'starreel_fx2_bdg';
-      const D = { best: 0, clears: 0, ess: 0, runs: 0 };
+      const D = { best: 0, clears: 0, ess: 0, runs: 0, tbest: 0, truns: 0, tms: {} };
       try { Object.assign(D, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
       const save = () => { try { localStorage.setItem(KEY, JSON.stringify(D)); } catch (e) {} };
       const A = (bg, fog, hs, hg, hi, dir, di, rim) => ({ bg, fog, hemiS: hs, hemiG: hg, hemiI: hi, dir, dirI: di, rim, accent: rim });
@@ -6243,6 +6262,8 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
         { n: '구름 위 신전', ic: '☁️', map: 20, s: 0, hp: 13, atk: 2.0, t: 155, ess: 12, rg: 5, A: A(0xbfe3ff, 0.008, 0xffffff, 0xcbd5e1, 1.25, 0xfff7d6, 1.5, 0xfde68a) },
         { n: '차원의 심연', ic: '🌀', map: 21, s: 3, hp: 18, atk: 2.3, t: 180, ess: 20, rg: 5, A: A(0x0b0618, 0.016, 0xc4b5fd, 0x1e1b4b, 0.9, 0xa78bfa, 0.9, 0xc084fc) }
       ];
+      const def = k => dg && dg.tower ? { n: (k + 1) + '층', ic: '♾️', map: 12 + k % 10, s: ST[k % 10].s, A: ST[k % 10].A, hp: 2.5 * Math.pow(1.2, k), atk: 1 + 0.08 * k, t: 100, ess: 1 + Math.floor(k / 5), rg: Math.min(6, 2 + Math.floor(k / 8)) } : ST[k];
+      const unit = () => dg && dg.tower ? '층' : '단계';
       let dg = null, ui = null, panel = null, wasP = false;
       const toast = (m, c) => { try { showToast(m, c || 'text-amber-300'); } catch (e) {} };
       function timerEl() {
@@ -6252,22 +6273,22 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
       }
       function clearEnemies() { try { state.enemies.forEach(e => { if (e.hp > 0) { e.hp = 0; try { scene.remove(e.mesh); } catch (x) {} } }); state.enemies = []; } catch (e) {} }
       function startStage(k) {
-        const S = ST[k]; dg.k = k; dg.wait = 0;
+        const S = def(k); dg.k = k; dg.wait = 0;
         window.__mapOv = { i: S.map, s: S.s, B: Object.assign({}, BIOMES[S.s], S.A) }; try { CUR_STAGE = -1; applyBiome(100 + k * 4 + S.s, false); } catch (e) { console.warn('bdg map', e); }
         clearEnemies(); state.enemiesToSpawn = 0;
         try { state.player.x = 0; state.player.z = 0; state.player.hp = Math.min(state.player.maxHp, state.player.hp + state.player.maxHp * (k ? 0.35 : 1)); } catch (e) {}
         spawnEnemy(true); const b = state.enemies[state.enemies.length - 1];
-        b.dg = k; b.hp = b.maxHp = Math.round(b.maxHp * S.hp); b.atk = Math.round(b.atk * S.atk); b.name = '🏰 ' + b.name;
+        if (dg.tower) b.tw = k; else b.dg = k; b.hp = b.maxHp = Math.round(b.maxHp * S.hp); b.atk = Math.round(b.atk * S.atk); b.name = '🏰 ' + b.name;
         dg.boss = b; dg.left = S.t; timerEl().style.display = 'block';
-        toast(S.ic + ' ' + (k + 1) + '단계 — ' + S.n, 'text-rose-300');
+        toast(dg.tower ? '♾️ 무한의 탑 ' + (k + 1) + '층' : S.ic + ' ' + (k + 1) + '단계 — ' + S.n, 'text-rose-300');
         try { FX2.bossIntro(S.ic + ' ' + S.n, 0); } catch (e) {}
       }
-      function enter() {
+      function enter(tw) {
         if (dg) return;
         if (!state.started || state.gameOver) { toast('게임 중에만 입장할 수 있어요', 'text-rose-400'); return; }
         const zt = document.getElementById('zone-timer'); if (zt && zt.style.display === 'block') { toast('보스존 도전 중에는 입장할 수 없어요', 'text-rose-400'); return; }
         closePanel(true);
-        dg = { k: 0, stash: state.enemiesToSpawn, wait: 0, left: 0, boss: null, next: 0 }; window.__bdg = 1; D.runs++; save();
+        dg = { k: 0, stash: state.enemiesToSpawn, wait: 0, left: 0, boss: null, next: 0, tower: !!tw }; window.__bdg = 1; if (tw) D.truns++; else D.runs++; save();
         clearEnemies(); state.enemiesToSpawn = 0;
         try { state.paused = false; state.manualPause = false; const pb = document.getElementById('btn-pause'); if (pb) pb.textContent = '⏸'; } catch (e) {}
         startStage(0);
@@ -6282,9 +6303,21 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
         try { state.gameOver = false; state.player.hp = state.player.maxHp; state.player.invuln = 2; state.player.x = 0; state.player.z = 0; } catch (e) {}
         toast(msg, col); try { saveGame(); } catch (e) {}
       }
-      function defeat() { if (!dg) return; end('🏰 보스 러시 실패 — ' + dg.k + '단계까지 클리어 (원래 웨이브로 복귀)', 'text-rose-300'); }
+      function defeat() { if (!dg) return; end((dg.tower ? '♾️ 무한의 탑 종료 — ' : '🏰 보스 러시 실패 — ') + dg.k + unit() + '까지 클리어 (원래 웨이브로 복귀)', 'text-rose-300'); }
       function ridx() { return 6 + Math.floor(Math.random() * 4); }
+      function onTower(e) {
+        const k = e.tw, S = def(k), w = state.wave || 1;
+        D.tbest = Math.max(D.tbest || 0, k + 1); D.ess += S.ess;
+        const gold = Math.round((1500 + w * 70) * (1 + k * 0.35)), sh = 3 + Math.floor(k / 2); state.gold += gold; state.shards += sh;
+        let msg = '♾️ ' + (k + 1) + '층 클리어! 💰' + gold + ' 💎' + sh + ' 🔱+' + S.ess;
+        if (k % 5 === 4) { try { const r = GEAR.give(S.rg + (Math.random() < 0.3 ? 1 : 0), ridx(), true); if (r) setTimeout(() => { try { GEAR.popup(r, 0); } catch (x) {} }, 500); } catch (x) {} msg += ' · 룬 확정'; }
+        const MS = { 4: [30, 5], 9: [60, 10], 19: [120, 20], 29: [200, 30], 49: [400, 60], 74: [600, 100], 99: [1000, 150] };
+        D.tms = D.tms || {}; if (MS[k] && !D.tms[k]) { D.tms[k] = 1; state.shards += MS[k][0]; D.ess += MS[k][1]; msg += ' 🏅최초 돌파 보너스 💎' + MS[k][0] + ' 🔱' + MS[k][1]; }
+        save(); try { GEAR.changed(); } catch (x) {}
+        toast(msg, 'text-amber-300'); dg.next = k + 1; dg.wait = 2.5;
+      }
       function onBoss(e) {
+        if (dg && dg.tower && e.tw != null) return onTower(e);
         if (!dg || e.dg == null) return;
         const k = e.dg, S = ST[k], w = state.wave || 1;
         D.best = Math.max(D.best, k + 1); D.ess += S.ess;
@@ -6307,15 +6340,15 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
         if (!dg) return;
         if (state.gameOver) { window.__bdg = 0; window.__mapOv = null; dg = null; if (ui) ui.style.display = 'none'; return; }
         if (state.paused) return;
-        const S = ST[dg.k];
+        const S = def(dg.k);
         if (dg.wait > 0) {
           dg.wait -= 0.25; if (dg.wait < 90 && dg.wait <= 0) startStage(dg.next);
           if (ui && dg.wait > 0 && dg.wait < 90) ui.textContent = '🏰 다음 보스까지 ' + Math.ceil(dg.wait) + '초';
           return;
         }
         dg.left -= 0.25;
-        if (ui) ui.textContent = '🏰 ' + S.ic + ' ' + (dg.k + 1) + '/' + ST.length + ' · ' + Math.max(0, Math.ceil(dg.left)) + '초';
-        if (dg.boss && dg.boss.hp > 0 && dg.left <= 0) { try { scene.remove(dg.boss.mesh); } catch (e) {} dg.boss.hp = 0; end('⏱️ 시간 초과! 보스 러시 종료 — ' + dg.k + '단계까지 클리어', 'text-rose-300'); }
+        if (ui) ui.textContent = dg.tower ? '♾️ ' + (dg.k + 1) + '층 · ' + Math.max(0, Math.ceil(dg.left)) + '초' : '🏰 ' + S.ic + ' ' + (dg.k + 1) + '/' + ST.length + ' · ' + Math.max(0, Math.ceil(dg.left)) + '초';
+        if (dg.boss && dg.boss.hp > 0 && dg.left <= 0) { try { scene.remove(dg.boss.mesh); } catch (e) {} dg.boss.hp = 0; end('⏱️ 시간 초과! ' + (dg.tower ? '무한의 탑' : '보스 러시') + ' 종료 — ' + dg.k + unit() + '까지 클리어', 'text-rose-300'); }
       }
       /* ---------- 패널 ---------- */
       let css = false;
@@ -6337,10 +6370,14 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
 <div style="padding:6px 8px;border-radius:10px;background:#0b1220;margin-bottom:6px;font-weight:800">🏆 최고 기록 ${D.best}/10단계 · 완주 ${D.clears}회 · 도전 ${D.runs}회 &nbsp; <span style="color:#fde68a">🔱 정수 ${D.ess}</span></div>
 <div style="display:flex;flex-direction:column;gap:5px">${mc}</div>
 <button id="bdg-go" style="width:100%;margin:10px 0 8px;padding:12px;border-radius:14px;border:2px solid #fbbf24;background:linear-gradient(180deg,#fbbf24,#d97706);color:#1c1917;font-weight:900;font-size:15px">⚔️ 1단계부터 입장</button>
+<div style="padding:8px;border-radius:12px;background:linear-gradient(135deg,#1e1b4b,#312e81);border:1px solid #818cf8;margin-bottom:8px"><b style="color:#c7d2fe">♾️ 무한의 탑</b> <span style="color:#a5b4fc;font-size:11px">최고 ${D.tbest || 0}층 · 도전 ${D.truns || 0}회</span><div style="font-size:10.5px;color:#a5b4fc;line-height:1.5;margin:3px 0 6px">층마다 보스가 강해지는 끝없는 도전. 5층마다 룬 확정, 최초 돌파 보너스, 5층 단위로 신화 유물 기회. 지거나 시간이 끝나면 끝나고 원래 웨이브로 돌아옵니다.</div><button id="bdg-tw" style="width:100%;padding:10px;border-radius:12px;border:2px solid #818cf8;background:linear-gradient(180deg,#6366f1,#4338ca);color:#fff;font-weight:900;font-size:14px">♾️ ${(D.tbest || 0) ? '1층부터 다시 도전' : '무한의 탑 입장'}</button></div>
+<button id="bdg-at" style="width:100%;margin-bottom:8px;padding:8px;border-radius:12px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-weight:800">📅 출석 보상 보기</button>
 <div style="font-weight:900;color:#fde68a;margin:4px 0">🔱 정수 교환소</div><div style="display:flex;flex-direction:column;gap:5px">${b(0, '💎 파편 40개', 8)}${b(1, '🔮 상급 이상 룬 1개', 15)}${b(2, '🌟 신화 유물 1개 (무작위)', 150)}</div>
 <div style="font-size:10px;color:#64748b;margin-top:8px;line-height:1.5">※ 던전 보스는 지금 웨이브 수준에 맞춰 강해집니다. 던전 도중 저장은 평소처럼 되며, 앱을 닫으면 던전은 사라지고 원래 웨이브로 이어집니다.</div></div>`;
         panel.querySelector('#bdg-x').onclick = () => closePanel(false);
-        panel.querySelector('#bdg-go').onclick = enter;
+        panel.querySelector('#bdg-go').onclick = () => enter(false);
+        panel.querySelector('#bdg-tw').onclick = () => enter(true);
+        const at = panel.querySelector('#bdg-at'); if (at) at.onclick = () => { closePanel(false); try { ADDICT.attendance(true); } catch (e) {} };
         panel.querySelectorAll('[data-sh]').forEach(x => x.onclick = () => shop(+x.getAttribute('data-sh')));
       }
       function open() {
@@ -6368,10 +6405,114 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
       return { begin, relics, open, onBoss, defeat, enter, tick, get active() { return !!dg; }, D, ST };
     }());
 
+    /* ===================== 💰 황금 고블린 · 📅 출석 보상 ===================== */
+    const ADDICT = (function () {
+      const toast = (m, c) => { try { showToast(m, c || 'text-amber-300'); } catch (e) {} };
+      const R = Math.random;
+      let gob = null, nextAt = 0, bar = null, last = 0, glowTex = null, css = false;
+      function addCss() {
+        if (css) return; css = true; const s = document.createElement('style');
+        s.textContent = '#gob-bar{position:fixed;left:50%;top:118px;transform:translateX(-50%);z-index:60;display:none;padding:5px 12px;border-radius:14px;background:rgba(66,32,6,.92);border:1px solid #fbbf24;color:#fde68a;font-weight:900;font-size:12.5px;pointer-events:none;white-space:nowrap}' +
+          '.gob-coin{position:fixed;top:-30px;z-index:9300;font-size:26px;pointer-events:none;animation:gobfall 1.8s ease-in forwards}@keyframes gobfall{to{transform:translateY(110vh) rotate(540deg);opacity:.9}}' +
+          '#att-panel{position:fixed;inset:0;z-index:9500;background:rgba(2,6,23,.86);display:flex;align-items:center;justify-content:center;padding:12px}#att-panel .cd{width:min(94vw,380px);max-height:88vh;overflow:auto;-webkit-overflow-scrolling:touch;background:#0f172a;border:2px solid #fbbf24;border-radius:18px;padding:14px;color:#e2e8f0;font-size:12px}' +
+          '#att-panel .g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}#att-panel .d{padding:8px 4px;border-radius:10px;background:#1e293b;border:1px solid #334155;text-align:center;font-size:10.5px;line-height:1.35}#att-panel .d.on{border-color:#fbbf24;background:#422006}#att-panel .d.done{opacity:.55}';
+        document.head.appendChild(s);
+      }
+      function glow() {
+        if (glowTex) return glowTex; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+        r.addColorStop(0, 'rgba(255,240,160,1)'); r.addColorStop(0.5, 'rgba(255,200,40,.45)'); r.addColorStop(1, 'rgba(255,200,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return glowTex = new THREE.CanvasTexture(c);
+      }
+      const zoneOn = () => { const z = document.getElementById('zone-timer'); return !!(z && z.style.display === 'block'); };
+      function spawnGob() {
+        if (gob) return false;
+        try {
+          spawnEnemy(false); const e = state.enemies[state.enemies.length - 1]; if (!e) return false;
+          const king = R() < 0.1;
+          e.gob = king ? 2 : 1; e.name = king ? '👑 황금 고블린 왕' : '💰 황금 고블린'; e.maxHp = e.hp = Math.round(e.maxHp * (king ? 14 : 7)); e.atk = 0; e.speed = 0; e.atkCd = 1e9;
+          try { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: 0xffd34d, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); const h = (e.mesh.userData.baseH || 2); sp.scale.set(h * 2.6, h * 2.6, 1); sp.position.y = h * 0.55; e.mesh.add(sp); } catch (x) {}
+          gob = { e, t: king ? 20 : 15, ang: Math.atan2(e.z, e.x), dir: R() < 0.5 ? 1 : -1, sw: 3 + R() * 3, king };
+          toast((king ? '👑 황금 고블린 왕이 나타났다!' : '💰 황금 고블린 출현!') + ' 도망치기 전에 잡으세요', 'text-amber-300');
+          return true;
+        } catch (e) { console.warn('gob', e); gob = null; return false; }
+      }
+      function clearGob(run) {
+        if (!gob) return; const e = gob.e; gob = null; if (bar) bar.style.display = 'none';
+        if (run && e.hp > 0) { try { e.hp = 0; scene.remove(e.mesh); } catch (x) {} toast('💨 황금 고블린이 도망쳤습니다…', 'text-slate-300'); }
+      }
+      function shower() { for (let i = 0; i < 16; i++) { const s = document.createElement('span'); s.className = 'gob-coin'; s.textContent = i % 4 ? '💰' : '💎'; s.style.left = (Math.random() * 96) + 'vw'; s.style.animationDelay = (Math.random() * 0.6) + 's'; document.body.appendChild(s); setTimeout(() => s.remove(), 2800); } }
+      function onGob(e) {
+        const w = state.wave || 1, k = e.gob === 2 ? 2.2 : 1;
+        const gold = Math.round((400 + w * 120) * (3 + R() * 3) * k), sh = Math.round((6 + R() * 10) * k);
+        state.gold += gold; state.shards += sh; let msg = '💰 황금 고블린 처치! +' + gold.toLocaleString() + 'G 💎' + sh;
+        if (e.gob === 2 || R() < 0.3) { try { const g = Math.min(5, 2 + Math.floor(w / 25) + (e.gob === 2 ? 1 : 0)); const r = GEAR.give(g, 6 + Math.floor(R() * 4), true); if (r) { msg += ' 🔮룬'; setTimeout(() => { try { GEAR.popup(r, 0); } catch (x) {} }, 600); } } catch (x) {} }
+        try { GEAR.changed(); } catch (x) {} toast(msg, 'text-amber-300'); shower(); try { GEAR.boom(e.x, e.z); } catch (x) {}
+        gob = null; if (bar) bar.style.display = 'none'; nextAt = performance.now() + 50000 + R() * 60000;
+      }
+      /* ---------- 출석 ---------- */
+      const AK = 'starreel_fx2_att';
+      const ATT = (function () { let a = { last: '', streak: 0 }; try { Object.assign(a, JSON.parse(localStorage.getItem(AK) || '{}')); } catch (e) {} return a; })();
+      const asave = () => { try { localStorage.setItem(AK, JSON.stringify(ATT)); } catch (e) {} };
+      const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+      const gapDays = (a, b) => Math.round((Date.parse(b + 'T00:00:00') - Date.parse(a + 'T00:00:00')) / 86400000);
+      const RW = [
+        { t: '💰 골드', f: w => { const g = 2000 + w * 100; state.gold += g; return '💰 ' + g.toLocaleString() + 'G'; } },
+        { t: '💎 30', f: () => { state.shards += 30; return '💎 30'; } },
+        { t: '🔱 정수 6', f: () => { BDG.D.ess += 6; return '🔱 정수 6'; } },
+        { t: '💰 골드 ↑', f: w => { const g = 6000 + w * 250; state.gold += g; return '💰 ' + g.toLocaleString() + 'G'; } },
+        { t: '🔮 상급 룬', f: () => { const r = GEAR.give(4, 6 + Math.floor(R() * 4), true); if (r) setTimeout(() => { try { GEAR.popup(r, 0); } catch (x) {} }, 600); return '🔮 상급 룬 1개'; } },
+        { t: '💎 80 · 🔱 6', f: () => { state.shards += 80; BDG.D.ess += 6; return '💎 80 · 🔱 정수 6'; } },
+        { t: '🎁 대박', f: () => { state.shards += 120; BDG.D.ess += 20; const r = GEAR.give(5, 6 + Math.floor(R() * 4), true); if (r) setTimeout(() => { try { GEAR.popup(r, 0); } catch (x) {} }, 600); return '💎 120 · 🔱 정수 20 · 🔮 고급 룬'; } }
+      ];
+      let pnl = null;
+      function closeAtt() { if (pnl) { pnl.remove(); pnl = null; } }
+      function attendance(force) {
+        addCss(); const t = today();
+        if (ATT.last && ATT.last !== t && gapDays(ATT.last, t) > 1) ATT.streak = 0;
+        const can = ATT.last !== t; if (!can && !force) return;
+        closeAtt(); pnl = document.createElement('div'); pnl.id = 'att-panel';
+        const idx = ATT.streak % 7;
+        const cells = RW.map((r, i) => `<div class="d ${can && i === idx ? 'on' : ''} ${(can ? i < idx : i <= (ATT.streak - 1) % 7 && ATT.streak > 0) ? 'done' : ''}"><b>${i + 1}일</b><br>${r.t}${(can ? i < idx : ATT.streak > 0 && i <= (ATT.streak - 1) % 7) ? '<br>✔' : ''}</div>`).join('') + '<div class="d" style="display:flex;align-items:center;justify-content:center;color:#94a3b8">매일<br>접속!</div>';
+        pnl.innerHTML = `<div class="cd"><b style="font-size:16px;color:#fde68a">📅 출석 보상</b><div style="margin-top:4px;color:#cbd5e1;line-height:1.5">매일 접속하면 보상을 받아요. 하루라도 건너뛰면 1일부터 다시 시작합니다. 7일째는 대박 보상!</div><div class="g">${cells}</div>${can ? `<button id="att-go" style="width:100%;padding:12px;border-radius:14px;border:2px solid #fbbf24;background:linear-gradient(180deg,#fbbf24,#d97706);color:#1c1917;font-weight:900;font-size:15px">🎁 ${idx + 1}일차 보상 받기</button>` : '<div style="text-align:center;color:#fde68a;font-weight:800;padding:8px">오늘 보상은 이미 받았어요. 내일 또 만나요!</div>'}<button id="att-x" style="width:100%;margin-top:8px;padding:8px;border-radius:12px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-weight:800">닫기</button></div>`;
+        document.body.appendChild(pnl);
+        pnl.querySelector('#att-x').onclick = closeAtt;
+        const go = pnl.querySelector('#att-go'); if (go) go.onclick = () => {
+          try { const m = RW[idx].f(state.wave || 1); ATT.streak++; ATT.last = t; asave(); try { GEAR.changed(); saveGame(); } catch (x) {} toast('📅 ' + (idx + 1) + '일차 출석! ' + m, 'text-amber-300'); try { BDG.save && 0; } catch (x) {} } catch (e) { console.warn('att', e); }
+          closeAtt();
+        };
+      }
+      function loop(tn) {
+        requestAnimationFrame(loop);
+        const dt = Math.min(0.1, (tn - last) / 1000); last = tn;
+        try {
+          if (!state.started || state.gameOver || state.paused) return;
+          if (gob) {
+            const e = gob.e;
+            if (e.hp <= 0) { if (e.gob && !e._paid) { } clearGob(false); return; }
+            if (window.__bdg) { clearGob(true); return; }
+            gob.t -= dt; gob.ang += gob.dir * 0.34 * dt; gob.sw -= dt; if (gob.sw <= 0) { gob.dir = -gob.dir; gob.sw = 2.5 + R() * 3; }
+            const tx = Math.cos(gob.ang) * 20, tz = Math.sin(gob.ang) * 11; const k = Math.min(1, dt * 3); e.x += (tx - e.x) * k; e.z += (tz - e.z) * k; e.atkCd = 1e9;
+            if (!bar) { addCss(); bar = document.createElement('div'); bar.id = 'gob-bar'; document.body.appendChild(bar); }
+            bar.style.display = 'block'; bar.textContent = (gob.king ? '👑 ' : '💰 ') + Math.max(0, Math.ceil(gob.t)) + '초 · HP ' + Math.max(0, Math.round(e.hp / e.maxHp * 100)) + '%';
+            if (gob.t <= 0) clearGob(true);
+            return;
+          }
+          if (window.__bdg || zoneOn() || (state.wave || 1) < 2) return;
+          if (!nextAt) nextAt = tn + 35000 + R() * 50000;
+          if (tn >= nextAt && !state.enemies.some(e => e.isBoss) && state.enemies.length < 40) { nextAt = tn + 60000 + R() * 60000; spawnGob(); }
+        } catch (e) { console.warn('addict', e); }
+      }
+      function begin() {
+        if (window.__addictOn) return; window.__addictOn = 1; last = performance.now(); requestAnimationFrame(loop);
+        setTimeout(() => { try { attendance(false); } catch (e) { console.warn(e); } }, 4500);
+      }
+      return { begin, spawnGob, onGob, attendance, clearGob, ATT, get gob() { return gob; } };
+    }());
+
     function beginGame(continueSave) {
       GameAudio.init();
       try { FX2.begin(); } catch (e) {}
       try { BDG.begin(); } catch (e) {}
+      try { ADDICT.begin(); } catch (e) {}
       try { BDG.relics(); } catch (e) {}
       GameAudio.summon();
       if (continueSave) loadGame();
@@ -6635,7 +6776,7 @@ body.fx2-calm #fx2-myth .ic::before{animation:none}body.fx2-calm #fx2-myth .t1,b
           spawnEnemy(false);
           state.enemiesToSpawn--;
         }
-      } else if (!window.__bdg && state.enemies.every(e => e.guard)) {
+      } else if (!window.__bdg && state.enemies.every(e => e.guard || e.gob)) {
         if (state.wave % 5 === 0) openPerkModal();
         startWave(state.wave + 1);
       }
